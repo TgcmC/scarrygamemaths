@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LE COULOIR — expérience d'horreur</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050608;color:#eee;font-family:Consolas,monospace}
+#game{display:block;width:100vw;height:100vh;image-rendering:pixelated}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 8px #000}
+#top{position:absolute;top:18px;left:20px;right:20px;display:flex;justify-content:space-between;font-size:13px;letter-spacing:2px;color:#ddd}
+#objective{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);font-size:13px;text-align:center;color:#ddd;letter-spacing:1px}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:20px;color:#ffffff99}
+#overlay{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse,#15191d 0%,#030405 75%);z-index:5}
+.panel{max-width:560px;margin:20px;padding:34px;border:1px solid #596066;background:#080b0deF;box-shadow:0 0 70px #000;text-align:center}
+h1{font-size:clamp(34px,7vw,62px);letter-spacing:8px;margin:0 0 8px;color:#eee}
+.sub{color:#b84b4b;letter-spacing:4px;font-size:12px;margin-bottom:26px}
+p{line-height:1.7;color:#c5c8ca;font-size:14px}
+button{pointer-events:auto;background:#a32727;color:white;border:0;padding:14px 28px;font: bold 14px Consolas;letter-spacing:2px;cursor:pointer;margin-top:15px}
+button:hover{background:#d13b3b}
+#scare{display:none;position:fixed;inset:0;z-index:10;background:#000;align-items:center;justify-content:center;flex-direction:column}
+#scare img{width:min(100vw,100vh);height:min(100vw,100vh);object-fit:cover;filter:contrast(1.3) saturate(.8);animation:shake .07s infinite}
+#scare strong{position:absolute;bottom:8%;font-size:clamp(24px,6vw,60px);letter-spacing:5px;color:#fff;text-shadow:0 0 18px red}
+@keyframes shake{0%{transform:translate(3px,-2px) scale(1.02)}50%{transform:translate(-3px,2px) scale(1.05)}100%{transform:translate(2px,2px) scale(1.01)}}
+#hint{font-size:11px;color:#777;margin-top:20px}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div id="top"><span>SECTEUR 04 // SOUS-SOL</span><span id="count">FRAGMENTS : 0 / 3</span></div>
+ <div id="cross">+</div><div id="objective">RETROUVEZ LES 3 FRAGMENTS</div>
+</div>
+<div id="overlay"><div class="panel">
+ <h1>LE COULOIR</h1><div class="sub">UNE EXPÉRIENCE D'HORREUR</div>
+ <p>Tu t'es réveillé dans un bâtiment abandonné.<br>Trois fragments sont cachés dans les couloirs.<br><b>Quelque chose te cherche.</b></p>
+ <p><b>Z Q S D</b> / WASD : se déplacer<br><b>SOURIS</b> : regarder autour<br><b>ÉCHAP</b> : libérer la souris</p>
+ <button id="start">ENTRER</button>
+ <div id="hint">Sons désactivés au départ · effets visuels soudains</div>
+ </div></div>
+<div id="scare"><img id="monster" alt="Le monstre"><strong>\(e^{i\pi} + 1 = 0\) .</strong></div>
+<script>
+const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d');
+const img=document.querySelector('#monster');
+img.src='The_Rolling_Giant.png';
+let W=innerWidth,H=innerHeight, playing=false, dead=false, yaw=0, pitch=0, keys={}, collected=0, last=0, scareTimer=0;
+canvas.width=W;canvas.height=H;
+function resize(){
+    W=innerWidth;H=innerHeight;canvas.width=W;canvas.height=H
+    zBuffer = new Float32Array(W);
+}
+
+addEventListener('resize',resize);
+const map=[
+"111111111111111",
+"100000100000001",
+"101110101110101",
+"100010000010001",
+"111010111010111",
+"100000100000001",
+"101110101110101",
+"100000000000001",
+"101011111010101",
+"100010000010001",
+"111010111010111",
+"100000100000001",
+"101110101110101",
+"100000000000001",
+"111111111111111"
+].map(r=>r.split('').map(Number));
+const player={x:1.5,y:1.5,angle:0};
+let monster={x:12.5,y:13.3,active:false};
+let shards=[{x:7.5,y:1.5,got:false},{x:13.5,y:7.5,got:false},{x:1.5,y:13.5,got:false}];
+const FOV=Math.PI/3;
+function wall(x,y){return !map[Math.floor(y)]||map[Math.floor(y)][Math.floor(x)]!==0}
+function cast(a){
+ let d=0,step=.025;
+ while(d<18){d+=step;if(wall(player.x+Math.cos(a)*d,player.y+Math.sin(a)*d))break}
+ return d;
+}
+let zBuffer = new Float32Array(W);
+
+
+function draw(){
+ const horizon=H*.51+pitch;
+ let sky=ctx.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,'#080c12');sky.addColorStop(1,'#22252a');ctx.fillStyle=sky;ctx.fillRect(0,0,W,horizon);
+ let floor=ctx.createLinearGradient(0,horizon,0,H);floor.addColorStop(0,'#292827');floor.addColorStop(1,'#050505');ctx.fillStyle=floor;ctx.fillRect(0,horizon,W,H-horizon);
+ const z=[];
+ for(let x=0;x<W;x+=2){
+  let a=player.angle+(x/W-.5)*FOV,d=cast(a)*Math.cos(a-player.angle);
+  zBuffer[x] = d;
+  if(x+1 < W) zBuffer[x+1] = d;
+  let wh=Math.min(H*2,H*.82/(d+.08)),top=horizon-wh/2;
+  let shade=Math.max(12,100-d*9);
+  ctx.fillStyle=`rgb(${shade*.68},${shade*.73},${shade*.78})`;ctx.fillRect(x,top,2,wh);
+  if(Math.floor((x/W)*40)%5===0){ctx.fillStyle='rgba(0,0,0,.13)';ctx.fillRect(x,top,2,wh)}
+ }
+ // sprites: sort far to near
+ let sprites=[];
+ shards.filter(s=>!s.got).forEach(s=>sprites.push({...s,type:'shard'}));
+ if(monster.active)sprites.push({...monster,type:'monster'});
+ sprites.sort((a,b)=>Math.hypot(b.x-player.x,b.y-player.y)-Math.hypot(a.x-player.x,a.y-player.y));
+ for(const s of sprites){
+  let dx=s.x-player.x, dy=s.y-player.y;
+  let dist=Math.hypot(dx,dy);
+  let ang=Math.atan2(dy,dx)-player.angle;
+
+  while(ang>Math.PI) ang-=Math.PI*2;
+  while(ang<-Math.PI) ang+=Math.PI*2;
+
+  if(Math.abs(ang)>FOV*.75) continue;
+
+  let sx=W/2+Math.tan(ang)/Math.tan(FOV/2)*W/2;
+  let depth=dist*Math.cos(ang);
+
+  if(s.type==='shard'){
+    let size=Math.min(70,H*.38/(dist+.2));
+    let left=Math.floor(sx-size/2);
+    let right=Math.ceil(sx+size/2);
+
+    ctx.fillStyle='#b8d5d9';
+    ctx.shadowColor='#9ceaff';
+    ctx.shadowBlur=22;
+
+    for(let x=Math.max(0,left);x<Math.min(W,right);x++){
+      if(depth < zBuffer[x]){
+        ctx.fillRect(x,horizon-size/2,1,size);
+      }
+    }
+
+    ctx.shadowBlur=0;
+
+  } else {
+    let size=Math.min(H*1.1,H*.9/(dist*.55+.2));
+    let top=horizon-size*.53;
+    let width=size*.72;
+    let left=Math.floor(sx-width/2);
+    let right=Math.ceil(sx+width/2);
+
+    if(img.complete && img.naturalWidth){
+      for(let x=Math.max(0,left);x<Math.min(W,right);x++){
+        if(depth < zBuffer[x]){
+          let sourceX=(x-left)/width*img.naturalWidth;
+
+          ctx.globalAlpha=Math.min(1,1/(dist*.12));
+
+          ctx.drawImage(
+            img,
+            sourceX,0,1,img.naturalHeight,
+            x,top,1,size
+          );
+        }
+      }
+      ctx.globalAlpha=1;
+    }
+  }
+}
+ // vignette
+ let vg=ctx.createRadialGradient(W/2,H/2,H*.15,W/2,H/2,H*.75);vg.addColorStop(0,'transparent');vg.addColorStop(1,'rgba(0,0,0,.75)');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+}
+function move(dt){
+ const speed=2.25*dt,rot=1.8*dt;
+ if(keys.ArrowLeft)player.angle-=rot;if(keys.ArrowRight)player.angle+=rot;
+ let f=(keys.KeyW||keys.KeyZ?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+ let vx=(Math.cos(player.angle)*f-Math.sin(player.angle)*s)*speed;
+ let vy=(Math.sin(player.angle)*f+Math.cos(player.angle)*s)*speed;
+ if(!wall(player.x+vx,player.y))player.x+=vx;
+ if(!wall(player.x,player.y+vy))player.y+=vy;
+ shards.forEach(sh=>{if(!sh.got&&Math.hypot(sh.x-player.x,sh.y-player.y)<.48){sh.got=true;collected++;document.querySelector('#count').textContent=`FRAGMENTS : ${collected} / 3`;document.querySelector('#objective').textContent=collected===3?"SORS D’ICI. VITE.":"UN FRAGMENT RÉCUPÉRÉ";if(collected===1)monster.active=true;}});
+ if(monster.active){
+  let dx=player.x-monster.x,dy=player.y-monster.y,d=Math.hypot(dx,dy);
+  let speedM=(collected===3?1.15:.42)*dt;
+  if(d>0.5){let nx=monster.x+dx/d*speedM,ny=monster.y+dy/d*speedM;if(!wall(nx,monster.y))monster.x=nx;if(!wall(monster.x,ny))monster.y=ny;}
+  if(d<1.05)jumpscare();
+ }
+ if(collected===3&&player.x<2.1&&player.y<2.1){document.querySelector('#objective').textContent='TU AS SURVÉCU. RECHARGE POUR RECOMMENCER.';playing=false;document.exitPointerLock?.();}
+}
+function jumpscare(){if(dead)return;dead=true;playing=false;document.querySelector('#scare').style.display='flex';document.exitPointerLock?.();try{let ac=new AudioContext(),o=ac.createOscillator(),g=ac.createGain();o.type='sawtooth';o.frequency.setValueAtTime(110,ac.currentTime);o.frequency.exponentialRampToValueAtTime(650,ac.currentTime+.18);g.gain.setValueAtTime(.0001,ac.currentTime);g.gain.exponentialRampToValueAtTime(.18,ac.currentTime+.03);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+.45);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.46)}catch(e){}setTimeout(()=>{document.querySelector('#scare').innerHTML='<div class="panel"><h1>FIN DE PARTIE</h1><p>Le couloir n\'était pas vide.</p><button onclick="location.reload()">RÉESSAYER</button></div>'},1500)}
+function loop(t){let dt=Math.min(.04,(t-last)/1000||0);last=t;if(playing&&!dead){move(dt);draw()}requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+document.querySelector('#start').onclick=()=>{playing=true;document.querySelector('#overlay').style.display='none';try{canvas.requestPointerLock?.()}catch(e){}last=performance.now();draw()};
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape')document.exitPointerLock?.()});
+addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas&&playing){player.angle+=e.movementX*.0008;pitch=Math.max(-H*.12,Math.min(H*.12,pitch-e.movementY*.12))}});
+canvas.addEventListener('click',()=>{if(playing&&document.pointerLockElement!==canvas)canvas.requestPointerLock?.()});
+</script>
+</body></html>
