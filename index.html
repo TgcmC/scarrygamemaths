@@ -232,11 +232,11 @@ function loop(t){let dt=Math.min(.04,(t-last)/1000||0);last=t;if(playing&&!dead)
 requestAnimationFrame(loop);
 document.querySelector('#start').onclick=()=>{
  playing=true;
+ document.querySelector('#ambiance').volume = 0.3;
+ document.querySelector('#ambiance').play();
  document.querySelector('#overlay').style.display='none';
  try{canvas.requestPointerLock?.()}catch(e){}last=performance.now();
  draw()
- document.querySelector('#ambiance').volume = 0.3;
- document.querySelector('#ambiance').play();
 };
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape')document.exitPointerLock?.()});
 addEventListener('keyup',e=>keys[e.code]=false);
