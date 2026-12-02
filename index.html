@@ -207,7 +207,7 @@ function move(dt){
  let vy=(Math.sin(player.angle)*f+Math.cos(player.angle)*s)*speed;
  if(!wall(player.x+vx,player.y))player.x+=vx;
  if(!wall(player.x,player.y+vy))player.y+=vy;
- shards.forEach(sh=>{if(!sh.got&&Math.hypot(sh.x-player.x,sh.y-player.y)<.48){sh.got=true;collected++;document.querySelector('#count').textContent=`FRAGMENTS : ${collected} / 3`;document.querySelector('#objective').textContent=collected===3?"SORS D’ICI. VITE.":"UN FRAGMENT RÉCUPÉRÉ";if(collected===1)monster.active=true;}});
+ shards.forEach(sh=>{if(!sh.got&&Math.hypot(sh.x-player.x,sh.y-player.y)<.48){sh.got=true;collected++;document.querySelector('#count').textContent=`TP DE NSI : ${collected} / 3`;document.querySelector('#objective').textContent=collected===3?"SORS D’ICI. VITE.":"UN TP DE NSI RÉCUPÉRÉ";if(collected===1)monster.active=true;}});
  if(monster.active){
   let dx=player.x-monster.x,dy=player.y-monster.y,d=Math.hypot(dx,dy);
   let speedM=(collected===3?1.15:.42)*dt;
