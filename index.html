@@ -211,7 +211,7 @@ function draw(){
  let vg=ctx.createRadialGradient(W/2,H/2,H*.15,W/2,H/2,H*.75);vg.addColorStop(0,'transparent');vg.addColorStop(1,'rgba(0,0,0,.75)');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
 }
 function move(dt){
- const speed=2.25*dt,rot=1.8*dt;
+ const speed=2.5*dt,rot=1.8*dt;
  if(keys.ArrowLeft)player.angle-=rot;if(keys.ArrowRight)player.angle+=rot;
  let f=(keys.KeyW||keys.KeyZ?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
  let vx=(Math.cos(player.angle)*f-Math.sin(player.angle)*s)*speed;
