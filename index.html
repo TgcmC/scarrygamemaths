@@ -66,14 +66,17 @@ button:hover{background:#d13b3b}
  
 </head>
 <body>
+<audio id="ambiance" loop>
+    <source src="ambiance.mp3" type="audio/mpeg">
+</audio>
 <canvas id="game"></canvas>
 <div id="hud">
  <div id="mobileControls">
     <div class="pad">
-        <button data-key="KeyW" style="grid-column:2">▲</button>
-        <button data-key="KeyA" style="grid-column:1">◀</button>
-        <button data-key="KeyS" style="grid-column:2">▼</button>
-        <button data-key="KeyD" style="grid-column:3">▶</button>
+        <button data-key="KeyW" style="grid-column:2"></button>
+        <button data-key="KeyA" style="grid-column:1"></button>
+        <button data-key="KeyS" style="grid-column:2"></button>
+        <button data-key="KeyD" style="grid-column:3"></button>
     </div>
  </div>
  <div id="top"><span>LYCEE ARAGO // SOUS-SOL</span><span id="count">TP DE NSI : 0 / 3</span></div>
@@ -88,7 +91,7 @@ button:hover{background:#d13b3b}
 <div id="scare"><img id="monster" alt="Le monstre"><strong>\(e^{i\pi} + 1 = 0\) .</strong></div>
 
  
- <script>
+<script>
 const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d');
 const img=document.querySelector('#monster');
 img.src='The_Rolling_Giant.png';
@@ -228,6 +231,8 @@ function jumpscare(){if(dead)return;dead=true;playing=false;document.querySelect
 function loop(t){let dt=Math.min(.04,(t-last)/1000||0);last=t;if(playing&&!dead){move(dt);draw()}requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 document.querySelector('#start').onclick=()=>{playing=true;document.querySelector('#overlay').style.display='none';try{canvas.requestPointerLock?.()}catch(e){}last=performance.now();draw()};
+document.querySelector('#ambiance').volume = 0.3;
+document.querySelector('#ambiance').play();
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape')document.exitPointerLock?.()});
 addEventListener('keyup',e=>keys[e.code]=false);
 addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas&&playing){player.angle+=e.movementX*.0008;pitch=Math.max(-H*.12,Math.min(H*.12,pitch-e.movementY*.12))}});
@@ -268,9 +273,9 @@ canvas.addEventListener('touchmove', e => {
 
     const touch = e.changedTouches[0];
 
-    player.angle += (touch.clientX - touchX) * 0.003;
+    player.angle += (touch.clientX - touchX) * 0.008;
     pitch = Math.max(-H*.12, Math.min(H*.12,
-        pitch - (touch.clientY - touchY) * 0.15
+        pitch - (touch.clientY - touchY) * 0.4
     ));
 
     touchX = touch.clientX;
@@ -282,4 +287,5 @@ canvas.addEventListener('touchend', () => {
     touchY = null;
 });
 </script>
-</body></html>
+</body>
+</html>
